@@ -116,4 +116,8 @@ powershell -ExecutionPolicy Bypass -File .\rollback.ps1 -HostIp 192.168.1.1 -Key
 
 使用风险自负。本项目是独立的社区项目，与设备制造商或芯片厂商无关。仓库不包含任何私有固件二进制、字体或素材。
 
-本项目基于 [MIT License](LICENSE) 开源。
+Copyright (C) 2026 m5606-lcd-ui contributors
+
+本项目是自由软件：你可以根据自由软件基金会发布的 [GNU General Public License](LICENSE) 条款重新分发和/或修改它，许可证版本为第 3 版或（由你选择）任何更高版本。
+
+本项目按“现状”分发，不提供任何担保，包括适销性或特定用途适用性的暗示担保。详情请参阅 [GNU General Public License 第 3 版](LICENSE)。
