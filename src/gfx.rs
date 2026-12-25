@@ -23,6 +23,7 @@ pub const COL_PILL_BG: u16 = rgb565(0x16, 0x2B, 0x4D); // soft blue pill
 
 /// Standard crisp 5x7 column-major ASCII bitmap font (0x20..=0x7E).
 /// Each glyph is 5 columns; bits 0..6 are rows top-to-bottom.
+/// Generic 5x7 dot-matrix glyph data compiled for this project (not taken from vendor firmware or third-party fonts).
 const FONT_5X7: [[u8; 5]; 95] = [
     [0x00, 0x00, 0x00, 0x00, 0x00], // ' '
     [0x00, 0x00, 0x5F, 0x00, 0x00], // '!'
