@@ -50,7 +50,7 @@ jobs:
           PKG="m5606-lcd-ui-${TAG}-aarch64-musl"
           mkdir -p "dist/${PKG}/scripts"
           cp target/aarch64-unknown-linux-musl/release/m5606-lcd-ui "dist/${PKG}/"
-          cp config.conf m5606-lcd-ui.sh init.d-m5606-lcd-ui README.md LICENSE "dist/${PKG}/"
+          cp config.conf m5606-lcd-ui.sh init.d-m5606-lcd-ui README.md README.en.md LICENSE "dist/${PKG}/"
           cp scripts/install.sh scripts/uninstall.sh "dist/${PKG}/scripts/"
           tar -C dist -czf "dist/${PKG}.tar.gz" "${PKG}"
           (cd dist && sha256sum "${PKG}.tar.gz" > "${PKG}.tar.gz.sha256")
