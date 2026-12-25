@@ -1,0 +1,21 @@
+#!/bin/sh
+# Thin boot hook for M5606 Rust LCD UI.
+# Exits 0 cleanly if /mnt/data/m5606-lcd-ui/m5606-lcd-ui.sh is missing so boot never hangs.
+PATH=/sbin:/bin:/usr/sbin:/usr/bin
+MGR=/mnt/data/m5606-lcd-ui/m5606-lcd-ui.sh
+
+[ -x "$MGR" ] || exit 0
+
+case "$1" in
+  start)
+    "$MGR" start </dev/null >/dev/null 2>&1 &
+    ;;
+  stop|restart|status)
+    "$MGR" "$1"
+    ;;
+  *)
+    echo "Usage: $0 {start|stop|restart|status}"
+    exit 2
+    ;;
+esac
+exit 0

@@ -1,0 +1,15 @@
+[package]
+name = "m5606-lcd-ui"
+version = "0.1.0"
+edition = "2021"
+description = "Lightweight pure-Rust physical LCD UI for M5606 5G CPE (ST7735S /dev/bsp_lcd)"
+license = "MIT"
+readme = "README.md"
+keywords = ["cpe", "5g", "lcd", "st7735s", "embedded-linux"]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
