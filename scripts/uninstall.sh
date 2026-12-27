@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Uninstall m5606-lcd-ui and restore stock /usr/sbin/mmi_lcd.
 # Usage: sh uninstall.sh [--purge]
 set -e

@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Device-side installer for m5606-lcd-ui (run as root on M5606).
 # Leaves /usr/sbin/mmi_lcd and /etc/syslaunchd.conf completely untouched.
 set -e

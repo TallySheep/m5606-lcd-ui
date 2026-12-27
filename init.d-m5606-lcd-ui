@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Thin boot hook for M5606 Rust LCD UI.
 # Exits 0 cleanly if /mnt/data/m5606-lcd-ui/m5606-lcd-ui.sh is missing so boot never hangs.
 PATH=/sbin:/bin:/usr/sbin:/usr/bin

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 use std::ffi::{c_char, CString};
 use std::fs::{self, File};
 use std::io::{self, Write};

@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # M5606 Rust LCD UI manager (/mnt/data/m5606-lcd-ui/m5606-lcd-ui.sh)
 # Preserves original /usr/sbin/mmi_lcd untouched and keeps a backup of
 # /etc/syslaunchd.conf at /mnt/data/m5606-lcd-ui/backup/syslaunchd.conf.

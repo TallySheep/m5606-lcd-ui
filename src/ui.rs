@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 use crate::config::BadgeMode;
 use crate::gfx::*;
 use crate::lcd::{Framebuffer, LCD_H, LCD_W};
