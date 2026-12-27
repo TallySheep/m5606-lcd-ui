@@ -1,5 +1,7 @@
 # m5606-lcd-ui
 
+**English** | [简体中文](README.zh-CN.md)
+
 A lightweight, pure-Rust physical LCD UI for the **M5606 5G CPE** (`ST7735S` SPI LCD via `/dev/bsp_lcd`).
 
 ![Preview](assets/preview-sheet.png)
