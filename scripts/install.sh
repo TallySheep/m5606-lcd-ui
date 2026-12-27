@@ -65,7 +65,8 @@ else
   echo "Preserved existing $DEST/config.conf"
 fi
 
-# Install boot hook on rootfs and always remount read-only
+# Install boot hook and disable stock mmi_lcd auto-start in /etc/syslaunchd.conf
+# (original backed up in $BACKUP/syslaunchd.conf and restored on rollback).
 remount_ro() {
   sync
   mount -o remount,ro / 2>/dev/null || true
@@ -75,6 +76,45 @@ mount -o remount,rw /
 cp -f "$DEST/init.d-m5606-lcd-ui" "$INIT_SCRIPT"
 chmod 755 "$INIT_SCRIPT"
 ln -sf ../init.d/m5606-lcd-ui "$RC_LINK"
+
+if [ -f /etc/syslaunchd.conf ] && grep -Eq '^name=mmi_lcd[[:space:]]*$' /etc/syslaunchd.conf; then
+  awk '
+    function flush_buf(    i, is_lcd) {
+      is_lcd = 0
+      for (i = 1; i <= n; i++) {
+        if (buf[i] ~ /^name=mmi_lcd[[:space:]]*$/) { is_lcd = 1; break }
+      }
+      for (i = 1; i <= n; i++) {
+        if (is_lcd && buf[i] != "" && buf[i] !~ /^#/) print "#" buf[i]
+        else print buf[i]
+      }
+      n = 0
+    }
+    /^\[/ {
+      if (n > 0) flush_buf()
+      buf[++n] = $0
+      next
+    }
+    /^[[:space:]]*$/ {
+      if (n > 0) flush_buf()
+      print $0
+      next
+    }
+    {
+      if (n > 0) buf[++n] = $0
+      else print $0
+    }
+    END {
+      if (n > 0) flush_buf()
+    }
+  ' /etc/syslaunchd.conf > /tmp/syslaunchd.conf.new
+  if [ -s /tmp/syslaunchd.conf.new ]; then
+    cp -f /tmp/syslaunchd.conf.new /etc/syslaunchd.conf
+    chmod 644 /etc/syslaunchd.conf
+  fi
+  rm -f /tmp/syslaunchd.conf.new
+fi
+
 remount_ro
 trap - EXIT
 

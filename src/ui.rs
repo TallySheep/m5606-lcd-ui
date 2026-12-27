@@ -20,7 +20,8 @@ pub fn render_page(fb: &mut Framebuffer, page: usize, t: &Telemetry, cf_mode: Ba
 fn draw_status_bar(fb: &mut Framebuffer, t: &Telemetry) {
     // Top bar: y=2..16
     let rat_str = if t.rat.is_empty() { "..." } else { &t.rat };
-    let rat_w = (text_width(rat_str, 1) + 6).min(42);
+    let rat_disp = trunc_str(rat_str, 6);
+    let rat_w = text_width(&rat_disp, 1) + 6;
     let rat_col = if rat_str.starts_with("5G") {
         COL_CYAN
     } else if rat_str.starts_with("4G") {
@@ -29,10 +30,10 @@ fn draw_status_bar(fb: &mut Framebuffer, t: &Telemetry) {
         COL_ERR
     };
     fill_round_rect(fb, 4, 2, rat_w, 13, COL_PILL_BG, None);
-    draw_text(fb, 7, 5, rat_str, rat_col, 1);
+    draw_text(fb, 7, 5, &rat_disp, rat_col, 1);
 
     // Signal bars
-    let sig_x = 4 + rat_w + 4;
+    let sig_x = 4 + rat_w + 3;
     let sig_col = match t.signal_bars {
         3..=4 => COL_OK,
         2 => COL_WARN,
@@ -43,7 +44,7 @@ fn draw_status_bar(fb: &mut Framebuffer, t: &Telemetry) {
 
     // Operator short code
     let op = if t.oper_short.is_empty() { "--" } else { &t.oper_short };
-    draw_text(fb, sig_x + 14, 5, op, COL_TEXT, 1);
+    draw_text(fb, sig_x + 13, 5, op, COL_TEXT, 1);
 
     // Right side: SMS unread badge (if >0) + EXT SIM indicator
     let mut rx = 124;
@@ -71,8 +72,9 @@ fn draw_status_bar(fb: &mut Framebuffer, t: &Telemetry) {
 }
 
 fn draw_pager(fb: &mut Framebuffer, page: usize) {
-    // Bottom indicator: y=145..153 (safe inside y<=153)
-    let mut x = 42;
+    // Bottom indicator: y=145..153 (safe inside y<=153), centered horizontally
+    // Total width: 12 + 3*4 + 3*4 = 36 px -> start at (128 - 36) / 2 = 46
+    let mut x = 46;
     for i in 0..NUM_PAGES {
         if i == page {
             fill_round_rect(fb, x, 147, 12, 4, COL_CYAN, None);
@@ -82,8 +84,6 @@ fn draw_pager(fb: &mut Framebuffer, page: usize) {
             x += 8;
         }
     }
-    let idx = format!("{}/{}", page + 1, NUM_PAGES);
-    draw_text_right(fb, 124, 146, &idx, COL_DIM, 1);
 }
 
 fn draw_page_overview(fb: &mut Framebuffer, t: &Telemetry) {
@@ -127,12 +127,12 @@ fn draw_page_overview(fb: &mut Framebuffer, t: &Telemetry) {
     draw_text_center(fb, 23, 114, &data_str, COL_TEXT, 1);
     draw_text_center(fb, 23, 129, "USED", COL_DIM, 1);
 
-    // Card B: STA
+    // Card B: DEV (Wi-Fi + wired LAN)
     fill_round_rect(fb, 45, 94, 38, 47, COL_CARD, Some(COL_BORDER));
-    draw_text_center(fb, 64, 99, "STA", COL_MUTED, 1);
-    let sta_str = format!("{}", t.sta5 + t.sta24);
-    draw_text_center(fb, 64, 110, &sta_str, COL_CYAN, 2);
-    draw_text_center(fb, 64, 129, "WIFI", COL_DIM, 1);
+    draw_text_center(fb, 64, 99, "DEV", COL_MUTED, 1);
+    let dev_str = format!("{}", t.sta5 + t.sta24 + t.lan_sta);
+    draw_text_center(fb, 64, 110, &dev_str, COL_CYAN, 2);
+    draw_text_center(fb, 64, 129, "CONN", COL_DIM, 1);
 
     // Card C: TEMP
     fill_round_rect(fb, 86, 94, 38, 47, COL_CARD, Some(COL_BORDER));
@@ -325,17 +325,25 @@ fn draw_page_wifi(fb: &mut Framebuffer, t: &Telemetry) {
     let ssid24 = if t.ssid24.is_empty() { "(none)" } else { &t.ssid24 };
     draw_text(fb, 9, 105, &trunc_str(ssid24, 18), if t.wifi24_on { COL_TEXT } else { COL_DIM }, 1);
 
-    // Footer: ETH / USB / Total STA
+    // Footer: LAN / Total devices (Wi-Fi + LAN)
     fill_round_rect(fb, 4, 125, 120, 17, COL_CARD_ALT, Some(COL_BORDER));
     let eth_col = if t.eth_up { COL_OK } else { COL_DIM };
     fill_rect(fb, 9, 132, 4, 4, eth_col);
-    draw_text(fb, 15, 130, "ETH", eth_col, 1);
+    let lan_txt = if t.eth_up {
+        format!("LAN:{}", t.lan_sta)
+    } else {
+        "LAN:--".to_string()
+    };
+    draw_text(fb, 16, 130, &lan_txt, eth_col, 1);
 
-    let usb_col = if t.usb_up { COL_OK } else { COL_DIM };
-    fill_rect(fb, 40, 132, 4, 4, usb_col);
-    draw_text(fb, 46, 130, "USB", usb_col, 1);
-
-    draw_text_right(fb, 119, 130, &format!("ALL:{}", t.sta5 + t.sta24), COL_CYAN, 1);
+    draw_text_right(
+        fb,
+        119,
+        130,
+        &format!("ALL:{}", t.sta5 + t.sta24 + t.lan_sta),
+        COL_CYAN,
+        1,
+    );
 }
 
 /// Hardware alignment & color verification pattern (`--test-pattern`).

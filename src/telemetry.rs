@@ -17,6 +17,7 @@ pub struct Telemetry {
     pub sinr: Option<i32>,    // dB, e.g. 18
     pub signal_bars: u8,      // 0..=4
     pub online: bool,
+    pub sim_absent: bool,
     pub connect_sec: u64,
     pub sim_ext_locked: bool, // sim_select == 0 && auto_select == 0
 
@@ -47,9 +48,9 @@ pub struct Telemetry {
     pub ssid24: String,
     pub sta5: u32,
     pub sta24: u32,
+    pub lan_sta: u32,
     pub lan_ip: String,
     pub eth_up: bool,
-    pub usb_up: bool,
 }
 
 impl Telemetry {
@@ -67,6 +68,7 @@ impl Telemetry {
             sinr: Some(21),
             signal_bars: 4,
             online: true,
+            sim_absent: false,
             connect_sec: 6135,
             sim_ext_locked: true,
             rx_bps: 38_400_000, // ~307.2 Mbps
@@ -89,9 +91,9 @@ impl Telemetry {
             ssid24: "M5606-2.4G".into(),
             sta5: 3,
             sta24: 2,
+            lan_sta: 1,
             lan_ip: "192.168.1.1".into(),
             eth_up: true,
-            usb_up: false,
         }
     }
 }
@@ -141,6 +143,11 @@ impl Collector {
             self.read_lan_and_links(t);
             self.read_sys_flags(t);
             self.read_ubus_sta(t);
+            t.lan_sta = if t.eth_up {
+                count_tether_arp_macs().saturating_sub(t.sta5 + t.sta24)
+            } else {
+                0
+            };
             self.read_ubus_nwinfo(t);
             self.read_sms_unread(t);
         }
@@ -297,12 +304,16 @@ impl Collector {
             let sim_sel = parse_uci_opt(&s, "main", "sim_select").unwrap_or_default();
             let auto_sel = parse_uci_opt(&s, "main", "auto_select_network").unwrap_or_default();
             t.sim_ext_locked = sim_sel == "0" && auto_sel == "0";
-            if let Some(ot) = parse_uci_opt(&s, "traffic", "online_time") {
-                if let Ok(n) = ot.parse::<u64>() {
-                    if n > 0 {
-                        t.connect_sec = n;
+            if t.online {
+                if let Some(ot) = parse_uci_opt(&s, "traffic", "online_time") {
+                    if let Ok(n) = ot.parse::<u64>() {
+                        if n > 0 {
+                            t.connect_sec = n;
+                        }
                     }
                 }
+            } else {
+                t.connect_sec = 0;
             }
         }
         // Parse /mnt/data/mifi/wireless (ONLY enabled & ssid — NEVER read passphrase!)
@@ -337,9 +348,6 @@ impl Collector {
         }
         t.eth_up = fs::read_to_string("/sys/class/net/eth0/carrier")
             .map(|s| s.trim() == "1")
-            .unwrap_or(false);
-        t.usb_up = fs::read_to_string("/sys/class/udc/29100000.dwc3/state")
-            .map(|s| s.trim() == "configured")
             .unwrap_or(false);
     }
 
@@ -378,22 +386,49 @@ impl Collector {
     }
 
     fn read_ubus_nwinfo(&self, t: &mut Telemetry) {
+        if t.sim_absent {
+            t.rat = "NO SIM".into();
+            t.rat_raw = "NO SIM".into();
+            t.oper_short = "--".into();
+            t.plmn.clear();
+            t.band = "--".into();
+            t.pci = "--".into();
+            t.arfcn = "--".into();
+            t.online = false;
+            t.connect_sec = 0;
+            t.signal_bars = 0;
+            t.rsrp = None;
+            t.rsrq = None;
+            t.sinr = None;
+            return;
+        }
         let Some(out) = run_cmd("ubus", &["-t", "2", "call", "topapp.modem_mgr", "get_nwinfo", "{}"]) else {
             return;
         };
         if let Some(act) = json_get_str(&out, "act") {
             let a = act.trim().to_string();
+            let au = a.to_ascii_uppercase();
             t.rat_raw = a.clone();
-            t.rat = if a.contains("NR5G-SA") {
+            t.rat = if au.contains("NR5G-SA") {
                 "5G SA".into()
-            } else if a.contains("NR5G") || a.contains("EN-DC") {
+            } else if au.contains("NR5G") || au.contains("EN-DC") {
                 "5G NSA".into()
-            } else if a.contains("LTE") {
+            } else if au.contains("LTE") {
                 "4G LTE".into()
-            } else if a.is_empty() || a.contains("NO") {
+            } else if au.is_empty()
+                || au.contains("NO")
+                || au.contains("LIM")
+                || au.contains("SEARCH")
+            {
+                t.signal_bars = 0;
+                t.online = false;
+                t.band = "--".into();
+                t.rsrp = None;
+                t.rsrq = None;
+                t.sinr = None;
                 "NO SVC".into()
             } else {
-                a.chars().take(6).collect()
+                au.chars().take(6).collect()
             };
         }
         if let Some(oper) = json_get_str(&out, "oper") {
@@ -423,6 +458,9 @@ impl Collector {
     }
 
     fn read_qeng(&self, t: &mut Telemetry) {
+        if t.sim_absent {
+            return;
+        }
         let Some(out) = run_cmd(
             "ubus",
             &[
@@ -448,6 +486,15 @@ impl Collector {
                 .split(',')
                 .map(|p| p.trim().trim_matches('"').to_string())
                 .collect();
+            let state = parts.get(1).map(|s| s.as_str()).unwrap_or("");
+            if state != "NOCONN" && state != "CONNECT" {
+                t.online = false;
+                t.signal_bars = 0;
+                t.rsrp = None;
+                t.rsrq = None;
+                t.sinr = None;
+                return;
+            }
             if parts.len() >= 15 && parts[2] == "NR5G-SA" {
                 t.pci = parts[7].clone();
                 if !parts[9].is_empty() {
@@ -494,20 +541,42 @@ impl Collector {
         ) else {
             return;
         };
-        if let Some(v) = json_get_int(&out, "connect_time") {
-            if v > 0 {
-                t.connect_sec = v as u64;
-            }
-        }
         if let Some(v) = json_get_int(&out, "traffic_use") {
             if v >= 0 {
                 t.traffic_mb = v as u64;
             }
         }
-        if let Some(v) = json_get_int(&out, "reg_status") {
-            if v == 1 || v == 5 {
-                t.online = true;
+        if let Some(v) = json_get_int(&out, "sim_status") {
+            t.sim_absent = v == 0;
+        }
+        let registered = json_get_int(&out, "reg_status")
+            .map(|v| v == 1 || v == 5)
+            .unwrap_or(false);
+        t.online = registered && !t.sim_absent;
+
+        if t.sim_absent {
+            t.rat = "NO SIM".into();
+            t.rat_raw = "NO SIM".into();
+            t.oper_short = "--".into();
+            t.plmn.clear();
+            t.band = "--".into();
+            t.pci = "--".into();
+            t.arfcn = "--".into();
+            t.signal_bars = 0;
+            t.rsrp = None;
+            t.rsrq = None;
+            t.sinr = None;
+            t.connect_sec = 0;
+            return;
+        }
+        if t.online {
+            if let Some(v) = json_get_int(&out, "connect_time") {
+                if v > 0 {
+                    t.connect_sec = v as u64;
+                }
             }
+        } else {
+            t.connect_sec = 0;
         }
         if t.rsrp.is_none() {
             if let Some(lv) = json_get_int(&out, "signal_level") {
@@ -633,4 +702,25 @@ fn check_process_running(substr: &str) -> bool {
         }
     }
     false
+}
+
+/// Count unique active ARP entries (Flags == 0x2) on the `tether` bridge.
+fn count_tether_arp_macs() -> u32 {
+    let Ok(content) = fs::read_to_string("/proc/net/arp") else {
+        return 0;
+    };
+    let mut macs: Vec<String> = Vec::new();
+    for line in content.lines().skip(1) {
+        let cols: Vec<&str> = line.split_whitespace().collect();
+        if cols.len() < 6 {
+            continue;
+        }
+        let flags = cols[2];
+        let mac = cols[3].to_ascii_lowercase();
+        let dev = cols[5];
+        if dev == "tether" && flags == "0x2" && mac != "00:00:00:00:00:00" && !macs.contains(&mac) {
+            macs.push(mac);
+        }
+    }
+    macs.len() as u32
 }

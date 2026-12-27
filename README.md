@@ -9,7 +9,7 @@ A lightweight, pure-Rust physical LCD UI for the **M5606 5G CPE** (`ST7735S` SPI
 - **Zero dependencies**: Built purely with the Rust standard library — no external crates, no `liblvgl.so` or proprietary vendor libraries required.
 - **Tiny footprint**: ~485 KB statically linked `aarch64-unknown-linux-musl` binary, **~0.5 MB RSS** (vs. ~6.8 MB for stock `mmi_lcd`).
 - **Low overhead & clean `dmesg`**: Keeps `/dev/bsp_lcd` mapped persistently and flushes only the dirty bounding rectangle on change.
-- **Non-invasive**: Never modifies `/usr/sbin/mmi_lcd` or `/etc/syslaunchd.conf`, leaves `/` mounted read-only, and includes a zero-polling crash supervisor with automatic circuit-breaker fallback to stock `mmi_lcd`.
+- **Non-invasive & reversible**: Leaves `/usr/sbin/mmi_lcd` completely untouched, backs up `/etc/syslaunchd.conf` (commenting out only the `mmi_lcd` stanza to eliminate the boot splash), leaves `/` mounted read-only, and includes a zero-polling crash supervisor with automatic circuit-breaker fallback to stock `mmi_lcd`.
 - **Privacy-first**: Displays Wi-Fi SSIDs and connection counts only — no passwords and no QR codes. Never switches SIM slots or modifies network selection settings.
 
 ## Tested Hardware & Firmware
@@ -33,10 +33,10 @@ A lightweight, pure-Rust physical LCD UI for the **M5606 5G CPE** (`ST7735S` SPI
 
 ## Pages & Single-Button Controls
 
-1. **Overview**: RAT pill (`5G SA`/`4G`), signal bars, operator, unread SMS badge, `EXT` SIM lock badge, live DL/UL speed, band pill, total data used, Wi-Fi STA count, max temperature.
+1. **Overview**: RAT pill (`5G SA`/`4G`/`NO SVC`), signal bars, operator, unread SMS badge, `EXT` SIM lock badge, live DL/UL speed, band pill, total data used, online device count (Wi-Fi + LAN), max temperature.
 2. **Cellular**: `NR5G-SA`/`LTE`, band, PCI, ARFCN, PLMN, RSRP / SINR / RSRQ color bars, online status & session duration.
 3. **System**: CPU %, RAM used/total, `SoC` / `NRCP` / `PA5G` temperatures, `PERF`/`ECO` mode, `EXT` lock badge, optional `CF` badge (`cloud_filter_badge=auto`), uptime.
-4. **Wi-Fi**: 5 GHz & 2.4 GHz on/off, SSID, STA counts, LAN IP, `ETH` / `USB` link status (no passwords, no QR codes).
+4. **Wi-Fi**: 5 GHz & 2.4 GHz on/off, SSID, STA counts, LAN IP, wired LAN client count & total devices (no passwords, no QR codes).
 
 **Button behavior**:
 - Screen off + **short press**: wake screen only (does not skip page).
@@ -55,7 +55,7 @@ cd m5606-lcd-ui-*-aarch64-musl
 sh scripts/install.sh
 ```
 
-The installer verifies `aarch64` and `/dev/bsp_lcd`, backs up stock `/usr/sbin/mmi_lcd` and `/etc/syslaunchd.conf` into `/mnt/data/m5606-lcd-ui/backup/`, preserves any existing `config.conf`, installs the boot hook (`/etc/init.d/m5606-lcd-ui` + `/etc/rc5.d/S99zz-m5606-lcd-ui`), remounts `/` read-only, and starts the supervised UI.
+The installer verifies `aarch64` and `/dev/bsp_lcd`, backs up stock `/usr/sbin/mmi_lcd` and `/etc/syslaunchd.conf` into `/mnt/data/m5606-lcd-ui/backup/`, comments out only the `mmi_lcd` daemon stanza in `/etc/syslaunchd.conf` (preventing stock UI flash on boot), preserves any existing `config.conf`, installs the boot hook (`/etc/init.d/m5606-lcd-ui` + `/etc/rc5.d/S99zz-m5606-lcd-ui`), remounts `/` read-only, and starts the supervised UI.
 
 ## Build from Source
 
@@ -100,14 +100,6 @@ To uninstall and restore stock `/usr/sbin/mmi_lcd`:
 /mnt/data/m5606-lcd-ui/m5606-lcd-ui.sh rollback
 # Or remove /mnt/data/m5606-lcd-ui completely:
 sh scripts/uninstall.sh --purge
-```
-
-From Windows PowerShell:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\rollback.ps1 -HostIp 192.168.1.1
-# Optional custom SSH key:
-powershell -ExecutionPolicy Bypass -File .\rollback.ps1 -HostIp 192.168.1.1 -KeyPath C:\path\to\key
 ```
 
 ## Disclaimer & License

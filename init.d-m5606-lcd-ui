@@ -8,7 +8,7 @@ MGR=/mnt/data/m5606-lcd-ui/m5606-lcd-ui.sh
 
 case "$1" in
   start)
-    "$MGR" start </dev/null >/dev/null 2>&1 &
+    "$MGR" supervisor </dev/null >/dev/null 2>&1 &
     ;;
   stop|restart|status)
     "$MGR" "$1"
